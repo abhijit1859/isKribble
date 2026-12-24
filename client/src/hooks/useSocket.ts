@@ -2,17 +2,21 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
 import type { Player, ChatMessage, GamePhase, DrawLine } from "../utils/types";
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || window.location.origin;
 
 export function useSocket() {
   const socketRef = useRef<Socket | null>(null);
 
+  const joinedRoom = useRef<{ roomId: string; name: string } | null>(null);
+
+  const [joinFailed, setJoinFailed] = useState(false);
+  const [joinStatus, setJoinStatus] = useState("");
   const [myId, setMyId] = useState("");
   const [phase, setPhase] = useState<GamePhase>("join");
   const [players, setPlayers] = useState<Player[]>([]);
   const [drawer, setDrawer] = useState<Player | null>(null);
   const [round, setRound] = useState(1);
-  const [maxRounds] = useState(3);
+  const [maxRounds, setMaxRounds] = useState(1);
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [wordLength, setWordLength] = useState(0);
   const [myWord, setMyWord] = useState("");
@@ -26,19 +30,33 @@ export function useSocket() {
     setMessages((prev) => [...prev, msg]);
 
   useEffect(() => {
-    let sessionId = localStorage.getItem("skribbl_sid");
-    if (!sessionId) {
-      sessionId = crypto.randomUUID();
-      localStorage.setItem("skribbl_sid", sessionId);
-    }
-
     const socket = io(SERVER_URL, {
-      auth: { sessionId },
+      auth: done => done({ sessionId: sessionStorage.getItem("skribbl_sid") }),
     });
+    socket.on("session", ({ sessionId }) => sessionStorage.setItem("skribbl_sid", sessionId));
     socketRef.current = socket;
 
     socket.on("connect", () => {
       setMyId(socket.id ?? "");
+      setJoinFailed(false);
+      if (joinedRoom.current) {
+        setJoinStatus("Joining the room…");
+        socket.emit("join-room", joinedRoom.current);
+      }
+    });
+
+    socket.on("connect_error", () => {
+      setJoinStatus("Cannot reach the game server. Retrying…");
+    });
+    socket.on("disconnect", () => {
+      if (joinedRoom.current) {
+        setJoinStatus("Connection lost. Reconnecting…");
+        setPhase("waiting");
+      }
+    });
+    socket.on("join-error", (message: string) => {
+      setJoinStatus(message);
+      setJoinFailed(true);
     });
 
     socket.on("game-start", () => {
@@ -47,9 +65,10 @@ export function useSocket() {
       addMessage({ type: "system", message: "🎮 Game started!" });
     });
 
-    socket.on("start-turn", ({ drawer, round }) => {
+    socket.on("start-turn", ({ drawer, round, maxRounds }) => {
       setDrawer(drawer);
       setRound(round);
+      setMaxRounds(maxRounds);
       setLines([]);
       setWordLength(0);
       setMyWord("");
@@ -130,19 +149,20 @@ export function useSocket() {
       setLines([]);
     });
 
-    socket.on("room-state", ({ players, gameStarted, drawer, wordLength, secondsLeft }) => {
-      setPlayers(players);
-      setDrawer(drawer);
-      setWordLength(wordLength);
-      setSecondsLeft(secondsLeft);
-
-      if (!gameStarted) {
-        setPhase("waiting");
-        return;
-      }
-
-      const amIDrawing = drawer?.id === socket.id;
-      setPhase(amIDrawing ? "word-choice" : "drawing");
+    socket.on("room-state", (state) => {
+      setJoinFailed(false);
+      setJoinStatus("");
+      setPlayers(state.players);
+      setDrawer(state.drawer);
+      setRound(state.round);
+      setMaxRounds(state.maxRounds);
+      setWordLength(state.wordLength);
+      setSecondsLeft(state.secondsLeft);
+      setMyWord(state.myWord);
+      setWordChoices(state.wordChoices);
+      setLines(state.lines);
+      setLeaderboard(state.leaderboard);
+      setPhase(state.phase);
     });
 
     return () => {
@@ -151,11 +171,19 @@ export function useSocket() {
   }, []);
 
   const joinRoom = useCallback((name: string, room: string) => {
+    joinedRoom.current = { roomId: room, name };
     setRoomId(room);
     setPhase("waiting");
-    addMessage({ type: "system", message: `👋 You joined room "${room}"` });
-    socketRef.current?.emit("join-room", { roomId: room, name });
+    setJoinStatus(socketRef.current?.connected ? "Joining the room…" : "Connecting to the game server…");
+    if (socketRef.current?.connected) socketRef.current.emit("join-room", joinedRoom.current);
   }, []);
+
+  const retryJoin = () => {
+    if (!joinedRoom.current) return;
+    setJoinFailed(false);
+    const { name, roomId } = joinedRoom.current;
+    joinRoom(name, roomId);
+  };
 
   const sendChat = useCallback(
     (message: string) => {
@@ -192,6 +220,10 @@ export function useSocket() {
 
   return {
     myId,
+    roomId,
+    joinStatus,
+    joinFailed,
+    retryJoin,
     phase,
     players,
     drawer,

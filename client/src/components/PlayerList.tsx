@@ -1,5 +1,7 @@
+import { UsersRound } from "lucide-react";
 import type { Player } from "../utils/types";
 import Avatar from "./Avatar";
+import { PanelHeading, PaperPanel } from "./Paper";
 
 type Props = {
   players: Player[];
@@ -7,148 +9,50 @@ type Props = {
   myId: string;
 };
 
-const PlayerList: React.FC<Props> = ({
-  players,
-  drawerId,
-  myId,
-}) => {
-  const sorted = [...players].sort(
-    (a, b) => b.points - a.points
+export default function PlayerList({ players, drawerId, myId }: Props) {
+  const sortedPlayers = [...players].sort(
+    (first, second) => second.points - first.points,
   );
 
   return (
-    <div className="
-      h-full
-      flex
-      flex-col
-      bg-white
-      rounded-[24px]
-      border
-      border-[#E9ECEF]
-      overflow-hidden
-    ">
+    <PaperPanel className="md:col-span-2 lg:col-span-1 lg:col-start-1 lg:row-start-1">
+      <PanelHeading>
+        <UsersRound size={18} />
+        Players
+        <small className="ml-auto font-mono text-xs not-italic">
+          {players.length}
+        </small>
+      </PanelHeading>
 
-      {/* HEADER */}
-      <div className="
-        px-5
-        py-4
-        border-b
-        border-[#E9ECEF]
-        bg-[#FFFDF7]
-      ">
-        <p className="font-semibold text-[#2B2B2B]">
-          Players
-        </p>
-      </div>
-
-      {/* LIST */}
-      <div className="
-        flex-1
-        overflow-y-auto
-        px-2
-        py-2
-      ">
-
-        {sorted.map((player, idx) => {
-          const isMe = player.id === myId;
-
-          const isDrawing =
-            player.id === drawerId;
+      <ol className="grid max-h-[55vh] overflow-auto px-3 sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-1">
+        {sortedPlayers.map((player) => {
+          const isCurrentPlayer = player.id === myId;
+          const isDrawer = player.id === drawerId;
 
           return (
-            <div
+            <li
+              className="flex items-center gap-2 border-b border-dotted border-rule py-3 text-sm last:border-0"
               key={player.id}
-              className={`
-                flex
-                items-center
-                gap-3
-                px-3
-                py-3
-                rounded-2xl
-                transition-colors
-                ${
-                  isMe
-                    ? "bg-[#FFF4E6]"
-                    : "hover:bg-[#F8F9FA]"
-                }
-              `}
             >
+              <Avatar name={player.name} size={32} />
 
-              {/* RANK */}
-              <div className="
-                w-6
-                text-center
-                text-sm
-                font-semibold
-                text-[#ADB5BD]
-              ">
-                {idx + 1}
-              </div>
-
-              {/* AVATAR */}
-              <Avatar
-                name={player.name}
-                size={38}
-                isDrawer={isDrawing}
-              />
-
-              {/* INFO */}
-              <div className="
-                flex-1
-                min-w-0
-              ">
-
-                <div className="
-                  flex
-                  items-center
-                  gap-2
-                ">
-
-                  <p className="
-                    text-sm
-                    font-semibold
-                    text-[#2B2B2B]
-                    truncate
-                  ">
-                    {player.name}
-                  </p>
-
-                  {isMe && (
-                    <span className="
-                      text-[11px]
-                      font-medium
-                      text-[#F4A261]
-                    ">
-                      you
-                    </span>
-                  )}
-                </div>
-
-                {isDrawing && (
-                  <p className="
-                    text-xs
-                    text-[#868E96]
-                    mt-0.5
-                  ">
-                    drawing...
-                  </p>
+              <div className="min-w-0 wrap-anywhere">
+                <strong>{player.name}</strong>
+                {isCurrentPlayer && <small> (you)</small>}
+                {isDrawer && (
+                  <em className="block font-serif text-xs text-cobalt">
+                    Drawing
+                  </em>
                 )}
               </div>
 
-              {/* POINTS */}
-              <div className="
-                text-sm
-                font-semibold
-                text-[#F4A261]
-              ">
-                {player.points}
-              </div>
-            </div>
+              <span className="ml-auto whitespace-nowrap font-mono text-xs">
+                {player.points} pts
+              </span>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ol>
+    </PaperPanel>
   );
-};
-
-export default PlayerList;
+}

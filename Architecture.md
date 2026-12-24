@@ -77,7 +77,6 @@ graph TB
     RM <--> RK
     RM <--> SK
 
-    C1 -->|HTTP GET /flush| EX
     EX --> RM
 ```
 
@@ -91,7 +90,7 @@ sequenceDiagram
     participant Server
     participant Redis
 
-    Browser->>Browser: Generate or load sessionId from localStorage
+    Browser->>Browser: Load tab sessionId from sessionStorage if available
     Browser->>Server: WS connect (auth: { sessionId })
     Server-->>Browser: socket.id assigned
 
@@ -296,7 +295,6 @@ points_awarded = secondsLeft × 2
 | `draw-line` | `drawer.id === socket.id` — only the drawer can send strokes |
 | `clear-canvas` | `drawer.id === socket.id` |
 | `send-chat` | Drawer is blocked from guessing their own word |
-| `/flush` | No auth — **remove or gate this in production** |
 
 ---
 
@@ -304,11 +302,10 @@ points_awarded = secondsLeft × 2
 
 | Concern | Current approach | Production recommendation |
 |---|---|---|
-| **State** | Redis (shared) ✅ | Already horizontally scalable |
+| **State** | Redis with a per-room queue on one game server | Assign one owner per room or coordinate writes across servers before scaling out |
 | **Timers** | In-process ⚠️ | Move to BullMQ / Redis keyspace events |
 | **Socket routing** | Single node ⚠️ | Add `socket.io-redis` adapter for multi-node |
 | **Auth** | Session UUID only ⚠️ | Add signed JWT or HTTP-only cookie validation |
-| **/flush endpoint** | Unprotected ❌ | Remove or add admin middleware |
 
 ---
 

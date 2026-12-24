@@ -1,4 +1,5 @@
-import "./App.css";
+import { GamePage } from "./components/Paper";
+import Wordmark from "./components/Wordmark";
 
 import ChatPanel from "./components/ChatBox";
 import DrawingCanvas from "./components/DrawingCanvas";
@@ -16,6 +17,10 @@ function App() {
     myId,
     phase,
     joinRoom,
+    roomId,
+    joinStatus,
+    joinFailed,
+    retryJoin,
     messages,
     drawer,
     sendChat,
@@ -35,117 +40,37 @@ function App() {
 
   const amIDrawing = drawer?.id === myId;
 
-   if (phase === "join") {
+  if (phase === "join") {
     return <JoinScreen onJoin={joinRoom} />;
   }
 
   return (
-  <div className="h-screen w-full overflow-hidden bg-[#F5F7FB] relative">
-
-   
-    <div
-      className="absolute inset-0 opacity-[0.35] pointer-events-none"
-      style={{
-        backgroundImage:
-          "radial-gradient(#DFE3EA 1px, transparent 1px)",
-        backgroundSize: "22px 22px",
-      }}
-    />
-
- 
-    <div className="
-      absolute
-      top-0
-      left-0
-      w-full
-      h-48
-      bg-linear-to-b
-      from-white/70
-      to-transparent
-      pointer-events-none
-    " />
-
-    
-    <div className="relative z-10 h-full overflow-hidden">
-
-       
-      {phase === "waiting" ? (
-        <WaitingRoom />
-      ) : (
-        <div className="h-full min-h-0 overflow-hidden flex flex-col p-4 gap-4 box-border">
- 
-          <GameHUD
-            round={round}
-            maxRounds={maxRounds}
-            secondsLeft={secondsLeft}
-            wordLength={wordLength}
-            isDrawer={amIDrawing}
-            myWord={myWord}
-          />
- 
-          <div
-            className="
-              flex-1
-              min-h-0
-              grid
-              grid-cols-[260px_1fr_340px]
-              gap-4
-            "
-          >
- 
-            <div className="min-h-0 overflow-hidden">
-              <PlayerList
-                players={players}
-                drawerId={drawer?.id ?? ""}
-                myId={myId}
-              />
+    <GamePage>
+      <div className="mx-auto flex min-h-full w-full max-w-screen-2xl flex-col px-3 pt-3 pb-5 md:h-full md:min-h-0 md:px-8 md:pt-3 md:pb-4">
+        <header className="mb-3 flex shrink-0 items-center justify-between gap-4 text-paper">
+          <Wordmark compact />
+          <p className="min-w-0 max-w-3/5 font-mono text-sm wrap-anywhere">Room <strong className="text-pencil">{roomId}</strong></p>
+        </header>
+        {phase === "waiting" ? (
+          <WaitingRoom room={roomId} playerCount={players.length} status={joinStatus} onRetry={joinFailed ? retryJoin : undefined} />
+        ) : (
+          <>
+            <GameHUD round={round} maxRounds={maxRounds} secondsLeft={secondsLeft}
+              wordLength={wordLength} isDrawer={amIDrawing} myWord={myWord} ended={phase === "end-turn"} />
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[2fr_1fr] lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(9rem,0.7fr)_minmax(0,2.5fr)_minmax(13rem,1fr)]">
+              <DrawingCanvas isDrawer={amIDrawing && phase === "drawing"} lines={lines} onDraw={sendLine}
+                title={amIDrawing ? "Your sketch" : `${drawer?.name ?? "Player"}’s sketch`} />
+              <ChatPanel messages={messages} isDrawer={amIDrawing} onSend={sendChat} />
+              <PlayerList players={players} drawerId={drawer?.id ?? ""} myId={myId} />
             </div>
- 
-            <div
-              className="
-                min-h-0
-                bg-[#FCFCFD]
-                border
-                border-[#E9ECEF]
-                rounded-[28px]
-                overflow-hidden
-              "
-            >
-              <DrawingCanvas
-                isDrawer={amIDrawing}
-                lines={lines}
-                onDraw={sendLine}
-              />
-            </div>
-
-         
-            <div className="min-h-0 overflow-hidden">
-              <ChatPanel
-                messages={messages}
-                isDrawer={amIDrawing}
-                onSend={sendChat}
-              />
-            </div>
-          </div>
-        </div>
-      )}
- 
-      {phase === "word-choice" &&
-        amIDrawing &&
-        wordChoices.length > 0 && (
-          <WordChoiceOverlay
-            words={wordChoices}
-            onSelect={selectWord}
-          />
+          </>
         )}
-
-        {
-          phase==="game-over"&&
-          <LeaderboardModal leaderboard={leaderboard} onContinue={continueGame}/>
-        }
-    </div>
-  </div>
-);
+        {phase === "word-choice" && amIDrawing && wordChoices.length > 0 &&
+          <WordChoiceOverlay words={wordChoices} onSelect={selectWord} />}
+        {phase === "game-over" && <LeaderboardModal leaderboard={leaderboard} onContinue={continueGame} />}
+      </div>
+    </GamePage>
+  );
 }
 
 export default App;

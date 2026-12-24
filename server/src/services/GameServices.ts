@@ -2,197 +2,118 @@ import { Server } from "socket.io";
 import { MAX_ROUNDS, getRandomWords } from "../utils/const.js";
 import { RoomService } from "./RoomServices.js";
 import { TimerManager } from "../managers/TimeManagers.js";
+import { gameChannel, publicPlayer, type RoomData } from "../types/game.types.js";
 
 export class GameService {
+  // Only the active turn needs a replay for players joining or reconnecting.
+  private drawings = new Map<string, unknown[]>();
+
   constructor(
     private io: Server,
-    private roomService: RoomService,
-    private timerManager: TimerManager
+    private rooms: RoomService,
+    private timers: TimerManager
   ) {}
 
-  async startTimer(roomId: string) {
-    const room = await this.roomService.getRoom(roomId);
-
-    if (!room) return;
-
-    this.timerManager.stopTimers(roomId);
-
-    room.secondsLeft = 60;
-
-    await this.roomService.saveRoom(room);
-
-    const t = this.timerManager.getTimers(roomId);
-
-    t.countDownTimer = setInterval(async () => {
-      const r = await this.roomService.getRoom(roomId);
-
-      if (!r) return;
-
-      r.secondsLeft--;
-
-      await this.roomService.saveRoom(r);
-
-      this.io.to(roomId).emit("timer-tick", {
-        secondsLeft: r.secondsLeft,
-      });
-
-      if (r.secondsLeft <= 0) {
-        clearInterval(t.countDownTimer!);
-
-        await this.endTurn(roomId);
-      }
-    }, 1000);
+  lines(roomId: string) {
+    return this.drawings.get(roomId) ?? [];
   }
 
-  async startGame(roomId: string) {
-    const room = await this.roomService.getRoom(roomId);
+  addLine(roomId: string, line: unknown) {
+    const lines = this.lines(roomId);
+    lines.push(line);
+    this.drawings.set(roomId, lines);
+  }
 
-    if (!room) return;
+  clearCanvas(roomId: string) {
+    this.drawings.delete(roomId);
+  }
 
-    if (room.gameStarted) return;
+  stop(roomId: string) {
+    this.timers.stopTimers(roomId);
+    this.clearCanvas(roomId);
+  }
 
+  private schedule(roomId: string, delay: number, action: () => Promise<void>) {
+    this.timers.schedule(roomId, delay, task => this.rooms.run(roomId, task), action);
+  }
+
+  startTimer(roomId: string) {
+    const deadline = Date.now() + 60_000;
+    const tick = async () => {
+      const room = await this.rooms.getRoom(roomId);
+      if (!room?.gameStarted || !room.currentWord) return;
+
+      room.secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      await this.rooms.saveRoom(room);
+      this.io.to(gameChannel(roomId)).emit("timer-tick", { secondsLeft: room.secondsLeft });
+      if (room.secondsLeft === 0) await this.endTurn(room);
+      else this.schedule(roomId, 1000, tick);
+    };
+    this.schedule(roomId, 1000, tick);
+  }
+
+  async startGame(room: RoomData) {
+    if (room.gameStarted || this.rooms.connectedPlayers(room).length < 2) return;
     room.gameStarted = true;
-
-    room.drawerIndex = 0;
-
+    delete room.continueVotes;
+    room.drawerIndex = room.players.findIndex(player => player.id !== "");
     room.currentRound = 1;
-
-    room.players.forEach((p) => {
-      p.points = 0;
-    });
-
-    await this.roomService.saveRoom(room);
-
-    this.io.to(roomId).emit("game-start", {});
-
-    await this.startTurn(roomId);
+    for (const player of room.players) player.points = 0;
+    this.io.to(gameChannel(room.id)).emit("game-start", {});
+    await this.startTurn(room);
   }
 
-  async startTurn(roomId: string) {
-    const room = await this.roomService.getRoom(roomId);
-
-    if (!room) return;
-
-    const connected =
-      this.roomService.connectedPlayers(room);
-
-    if (connected.length < 2) return;
-
-    const drawer = room.players[room.drawerIndex];
-
-    if (!drawer || drawer.id === "") {
-      room.drawerIndex =
-        (room.drawerIndex + 1) %
-        room.players.length;
-
-      await this.roomService.saveRoom(room);
-
-      await this.startTurn(roomId);
-
-      return;
-    }
-
+  private async startTurn(room: RoomData) {
+    const drawer = room.players[room.drawerIndex]!;
     room.correctGuessers = [];
-
     room.currentWord = "";
-
-    await this.roomService.saveRoom(room);
-
-    this.io.to(roomId).emit("start-turn", {
-      drawer,
-      round: room.currentRound,
-      maxRounds: MAX_ROUNDS,
+    room.secondsLeft = 60;
+    room.turnEnded = false;
+    room.wordChoices = getRandomWords();
+    this.clearCanvas(room.id);
+    await this.rooms.saveRoom(room);
+    const players = this.rooms.connectedPlayers(room).map(publicPlayer);
+    this.io.to(gameChannel(room.id)).emit("updated-players", players);
+    this.io.to(gameChannel(room.id)).emit("start-turn", {
+      drawer: publicPlayer(drawer), round: room.currentRound, maxRounds: MAX_ROUNDS
     });
-
-    this.io.to(drawer.id).emit("word-choices", {
-      words: getRandomWords(),
-    });
+    this.io.to(drawer.id).emit("word-choices", { words: room.wordChoices });
   }
 
-  async endTurn(roomId: string) {
-    const room = await this.roomService.getRoom(roomId);
-
-    if (!room) return;
-
-    this.timerManager.stopTimers(roomId);
-
-    this.io.to(roomId).emit("end-turn", {
-      word: room.currentWord,
-      players:
-        this.roomService.connectedPlayers(room),
+  async endTurn(room: RoomData) {
+    if (!room.gameStarted || room.turnEnded) return;
+    const word = room.currentWord;
+    room.turnEnded = true;
+    room.currentWord = "";
+    room.wordChoices = [];
+    await this.rooms.saveRoom(room);
+    this.io.to(gameChannel(room.id)).emit("end-turn", {
+      word, players: this.rooms.connectedPlayers(room).map(publicPlayer)
     });
 
-    room.currentWord = "";
-
-    room.correctGuessers = [];
-
-    await this.roomService.saveRoom(room);
-
-    setTimeout(async () => {
-      const r =
-        await this.roomService.getRoom(roomId);
-
-      if (!r) return;
-
-      const connected =
-        this.roomService.connectedPlayers(r);
-
-      if (
-        !r.gameStarted ||
-        connected.length < 2
-      )
-        return;
-
-      const everyoneDrew =
-        r.drawerIndex ===
-        r.players.length - 1;
-
-      if (everyoneDrew) {
-        if (r.currentRound >= MAX_ROUNDS) {
-          await this.endGame(roomId);
-        } else {
-          r.currentRound++;
-
-          r.drawerIndex = 0;
-
-          await this.roomService.saveRoom(r);
-
-          this.io.to(roomId).emit(
-            "new-round",
-            {
-              round: r.currentRound,
-            }
-          );
-
-          await this.startTurn(roomId);
-        }
+    this.schedule(room.id, 3000, async () => {
+      const next = await this.rooms.getRoom(room.id);
+      if (!next?.gameStarted || !next.turnEnded) return;
+      const nextIndex = next.players.findIndex((p, i) => i > next.drawerIndex && p.id !== "");
+      if (nextIndex >= 0) {
+        next.drawerIndex = nextIndex;
+      } else if (next.currentRound < MAX_ROUNDS) {
+        next.currentRound++;
+        next.drawerIndex = next.players.findIndex(p => p.id !== "");
+        this.io.to(gameChannel(next.id)).emit("new-round", { round: next.currentRound });
       } else {
-        r.drawerIndex++;
-
-        await this.roomService.saveRoom(r);
-
-        await this.startTurn(roomId);
+        next.gameStarted = false;
+        next.continueVotes = [];
+        this.stop(next.id);
+        await this.rooms.saveRoom(next);
+        this.io.to(gameChannel(next.id)).emit("game-over", { leaderboard: this.leaderboard(next) });
+        return;
       }
-    }, 3000);
-  }
-
-  async endGame(roomId: string) {
-    const room = await this.roomService.getRoom(roomId);
-
-    if (!room) return;
-
-    room.gameStarted = false;
-    room.continueVotes=[]
-
-    await this.roomService.saveRoom(room);
-
-    const leaderboard =
-      this.roomService
-        .connectedPlayers(room)
-        .sort((a, b) => b.points - a.points);
-
-    this.io.to(roomId).emit("game-over", {
-      leaderboard,
+      await this.startTurn(next);
     });
   }
-} 
+
+  leaderboard(room: RoomData) {
+    return this.rooms.connectedPlayers(room).map(publicPlayer).sort((a, b) => b.points - a.points);
+  }
+}

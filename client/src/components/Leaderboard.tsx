@@ -1,70 +1,49 @@
-import { Trophy, Medal } from "lucide-react";
+import { ArrowRight, Trophy } from "lucide-react";
+import { useState } from "react";
+import type { Player } from "../utils/types";
+import { PrimaryButton } from "./Paper";
+import GameDialog from "./GameDialog";
 
 type Props = {
-  leaderboard: {
-    id: string;
-    name: string;
-    points: number;
-  }[];
+  leaderboard: Player[];
   onContinue: () => void;
 };
 
-export default function LeaderboardModal({
-  leaderboard,
-  onContinue,
-}: Props) {
+export default function LeaderboardModal({ leaderboard, onContinue }: Props) {
+  const [voted, setVoted] = useState(false);
+
+  function continueGame() {
+    onContinue();
+    setVoted(true);
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-[2rem] border-4 border-black bg-[#FFF8E7] p-6 shadow-[12px_12px_0px_black]">
-
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border-4 border-black bg-[#FFD54A]">
-            <Trophy size={40} />
-          </div>
-
-          <h2 className="text-4xl font-black">
-            Game Over!
-          </h2>
-
-          <p className="mt-2 font-bold text-gray-500">
-            Final Leaderboard
-          </p>
-        </div>
-
-        <div className="mt-8 space-y-3">
-          {leaderboard.map((player, index) => (
-            <div
-              key={player.id}
-              className="flex items-center justify-between rounded-2xl border-4 border-black bg-white px-5 py-4"
+    <GameDialog title="Final scores">
+      <ol className="mt-4">
+        {leaderboard.map((player, index) => (
+          <li
+            className="flex items-center gap-3 border-b border-dashed border-rule p-2.5 first:bg-pencil/60"
+            key={player.id}
+          >
+            <span
+              className="w-6 font-mono font-bold"
+              aria-label={`Rank ${index + 1}`}
             >
-              <div className="flex items-center gap-3">
-                {index === 0 ? (
-                  <Trophy className="text-yellow-500" />
-                ) : (
-                  <Medal />
-                )}
+              {index === 0 ? <Trophy size={19} /> : index + 1}
+            </span>
 
-                <div>
-                  <p className="font-black text-lg">
-                    #{index + 1} {player.name}
-                  </p>
-                </div>
-              </div>
+            <strong className="min-w-0 wrap-anywhere">{player.name}</strong>
+            <small className="ml-auto whitespace-nowrap">
+              {player.points} pts
+            </small>
+          </li>
+        ))}
+      </ol>
 
-              <div className="rounded-xl border-3 border-black bg-[#FFD54A] px-4 py-2 font-black">
-                {player.points} pts
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <button
-          onClick={onContinue}
-          className="mt-6 w-full rounded-2xl border-4 border-black bg-[#FFD54A] px-6 py-4 text-xl font-black shadow-[6px_6px_0px_black] transition-all hover:-translate-y-1 hover:shadow-[8px_8px_0px_black] active:translate-y-1 active:shadow-none"
-        >
-          Continue
-        </button>
-      </div>
-    </div>
+      <PrimaryButton disabled={voted} onClick={continueGame}>
+        {voted ? "Waiting for other players…" : "Play again"}
+        {!voted && <ArrowRight size={19} />}
+      </PrimaryButton>
+    </GameDialog>
   );
 }

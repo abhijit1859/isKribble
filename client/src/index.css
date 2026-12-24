@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #24243d;
+  --color-paper: #fff8e9;
+  --color-sheet: #fffdf7;
+  --color-cobalt: #414fc4;
+  --color-pencil: #ffce50;
+  --color-coral: #ffa291;
+  --color-muted: #615a6c;
+  --color-rule: #aaa1a5;
+  --font-sans: "Trebuchet MS", system-ui, sans-serif;
+  --font-display: "Arial Rounded MT Bold", "Arial Black", system-ui, sans-serif;
+  --radius-paper: 4px 7px 5px 3px;
+  --shadow-paper: 3px 4px 0 var(--color-ink);
+  --shadow-stack: 3px 4px 0 #f8dca1, 4px 5px 0 var(--color-ink), 7px 8px 0 #292d74;
+  --shadow-button: 2px 3px 0 var(--color-ink);
+  --background-image-grid: linear-gradient(#e2dcff10 1px, transparent 1px), linear-gradient(90deg, #e2dcff10 1px, transparent 1px);
+  --background-image-dots: radial-gradient(#a8a6bc80 1px, transparent 1px);
+  --background-image-tape: repeating-linear-gradient(118deg, #ffda78 0 4px, #f4c768 4px 6px);
+}
+
+@layer base {
+  :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
+  button:enabled { cursor: pointer; }
+  button:disabled { opacity: .65; }
+}

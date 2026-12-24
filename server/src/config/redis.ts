@@ -5,12 +5,12 @@ class RedisConfig {
   public client;
 
   constructor() {
-    console.log(process.env.REDIS_URL)
     if(!process.env.REDIS_URL){
       console.log("REDIS URL NOT FOUND")
     }
     this.client = createClient({
       url: process.env.REDIS_URL!,
+      disableOfflineQueue: true,
     });
 
     this.connect();

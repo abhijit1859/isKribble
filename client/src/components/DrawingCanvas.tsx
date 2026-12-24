@@ -1,27 +1,28 @@
+import { PaperPanel, PanelHeading } from "./Paper";
 import React, { useRef, useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import type { DrawLine } from "../utils/types";
 
 type Props = {
   isDrawer: boolean;
+  title: string;
   lines: DrawLine[];
   onDraw: (line: DrawLine) => void;
 };
 
 const COLORS = [
-  "#2B2B2B",
-  "#FF6B6B",
-  "#FFD54A",
-  "#74C0FC",
-  "#8CE99A",
-  "#B197FC",
-  "#F4A261",
-  "#FFFFFF",
+  { name: "Ink", hex: "#252841" }, { name: "Coral", hex: "#e66b56" },
+  { name: "Yellow", hex: "#ffce50" }, { name: "Blue", hex: "#425bd8" },
+  { name: "Green", hex: "#41846e" }, { name: "Violet", hex: "#a889d2" },
+  { name: "Orange", hex: "#f4a261" }, { name: "White", hex: "#ffffff" },
 ];
 
+const swatch = "grid size-7 place-items-center rounded-full border border-ink aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-offset-1";
 const WIDTHS = [4, 8, 14, 22];
 
 const DrawingCanvas: React.FC<Props> = ({
   isDrawer,
+  title,
   lines,
   onDraw,
 }) => {
@@ -31,7 +32,7 @@ const DrawingCanvas: React.FC<Props> = ({
 
   const lastPos = useRef({ x: 0, y: 0 });
 
-  const [color, setColor] = useState("#2B2B2B");
+  const [color, setColor] = useState(COLORS[0].hex);
 
   const [width, setWidth] = useState(8);
 
@@ -133,30 +134,15 @@ const DrawingCanvas: React.FC<Props> = ({
   };
 
   return (
-    <div className="w-full h-full flex flex-col gap-4 bg-[#FFF8E7]">
-
-      {/* CANVAS */}
-      <div className="flex-1 bg-white border-4 border-black rounded-[2rem] shadow-[6px_6px_0px_black] overflow-hidden relative">
-
-        {/* BADGE */}
-        <div className="absolute top-4 left-4 z-10 bg-[#FFD54A] border-4 border-black rounded-2xl px-4 py-2 shadow-[3px_3px_0px_black]">
-          <p className="text-sm font-black text-[#2B2B2B]">
-            {isDrawer
-              ? "Your turn to draw ✏️"
-              : "Watch carefully 👀"}
-          </p>
-        </div>
-
+    <PaperPanel className="lg:col-start-2 lg:row-start-1">
+      <PanelHeading><Pencil size={18} />{title}</PanelHeading>
+      <div className="bg-dots bg-size-[0.8rem_0.8rem] p-2 lg:max-h-[calc(100dvh-7.5rem)]">
         <canvas
           ref={canvasRef}
           width={900}
           height={650}
-          className={`
-            w-full
-            h-full
-            touch-none
-            ${isDrawer ? "cursor-crosshair" : "cursor-not-allowed"}
-          `}
+          className={`block aspect-[900/650] h-auto max-h-[calc(100dvh-13rem)] w-full border border-rule bg-sheet object-contain ${isDrawer ? "cursor-crosshair touch-none" : ""}`}
+          aria-label={title}
           onMouseDown={startDraw}
           onMouseMove={draw}
           onMouseUp={stopDraw}
@@ -167,87 +153,22 @@ const DrawingCanvas: React.FC<Props> = ({
         />
       </div>
 
-          {isDrawer && (
-        <div className="bg-white border-4 border-black rounded-[1.5rem] shadow-[6px_6px_0px_black] px-5 py-4 flex items-center justify-between flex-wrap gap-4">
-
-          {/* COLORS */}
-          <div className="flex items-center gap-3 flex-wrap">
-
-            <p className="text-sm font-black text-[#2B2B2B]">
-              Colors
-            </p>
-
-            <div className="flex gap-2">
-              {COLORS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setColor(c)}
-                  className={`
-                    w-8
-                    h-8
-                    rounded-full
-                    border-4
-                    transition-all
-                    ${
-                      color === c
-                        ? "border-black scale-110"
-                        : "border-gray-300"
-                    }
-                  `}
-                  style={{
-                    background: c,
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-       
-          <div className="flex items-center gap-3">
-
-            <p className="text-sm font-black text-[#2B2B2B]">
-              Brush
-            </p>
-
-            <div className="flex gap-2">
-              {WIDTHS.map((w) => (
-                <button
-                  key={w}
-                  onClick={() => setWidth(w)}
-                  className={`
-                    rounded-full
-                    border-4
-                    border-black
-                    bg-white
-                    flex
-                    items-center
-                    justify-center
-                    transition-all
-                    ${
-                      width === w
-                        ? "scale-110 bg-[#FFD54A]"
-                        : ""
-                    }
-                  `}
-                  style={{
-                    width: w + 18,
-                    height: w + 18,
-                  }}
-                >
-                  <div
-                    className="rounded-full bg-[#2B2B2B]"
-                    style={{
-                      width: w,
-                      height: w,
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
+      {isDrawer && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-rule px-3 py-2.5">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ink color">
+          {COLORS.map(({ name, hex }) => (
+            <button className={swatch} key={name} type="button" style={{ background: hex }} onClick={() => setColor(hex)}
+              aria-label={`${name} ink`} aria-pressed={color === hex} />
+          ))}
         </div>
-      )}
-    </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Brush size">
+          {WIDTHS.map(w => (
+            <button className={swatch} key={w} type="button" onClick={() => setWidth(w)} aria-label={`${w} pixel brush`} aria-pressed={width === w}>
+              <i className="rounded-full bg-ink" style={{ width: w, height: w }} />
+            </button>
+          ))}
+        </div>
+      </div>}
+    </PaperPanel>
   );
 };
 

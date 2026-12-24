@@ -1,3 +1,6 @@
+import { Clock3 } from "lucide-react";
+import { PaperPanel } from "./Paper";
+
 type Props = {
   round: number;
   maxRounds: number;
@@ -5,89 +8,58 @@ type Props = {
   wordLength: number;
   isDrawer: boolean;
   myWord: string;
+  ended: boolean;
 };
 
-const GameHUD: React.FC<Props> = ({
+export default function GameHUD({
   round,
   maxRounds,
   secondsLeft,
   wordLength,
   isDrawer,
   myWord,
-}) => {
-  const blanks =
-    wordLength > 0
-      ? Array.from({ length: wordLength }, () => "_").join(" ")
-      : "Waiting for word...";
+  ended,
+}: Props) {
+  let clue = "Choosing a word…";
 
-  const isLowTime = secondsLeft <= 10;
+  if (ended) {
+    clue = "Turn complete";
+  } else if (isDrawer && myWord) {
+    clue = myWord;
+  } else if (wordLength) {
+    clue = Array(wordLength).fill("_").join(" ");
+  }
+
+  const timerColor = secondsLeft <= 10 ? "bg-coral" : "bg-violet-100";
 
   return (
-    <div className="flex items-center gap-4 px-5 py-4 bg-white border-4 border-black rounded-[1.5rem] shadow-[6px_6px_0px_black]">
-
-      {/* ROUND */}
-      <div className="bg-[#FFD54A] border-4 border-black rounded-2xl px-4 py-2 shadow-[3px_3px_0px_black]">
-
-        <p className="text-xs font-black text-[#5c4b00] uppercase tracking-wide">
-          Round
-        </p>
-
-        <p className="text-lg font-black text-[#2B2B2B]">
+    <PaperPanel
+      className="mb-3 flex shrink-0 items-center justify-between gap-2 p-2 md:gap-3 md:px-4 md:py-2"
+      aria-label="Turn information"
+    >
+      <div className="flex items-center gap-1 whitespace-nowrap font-mono text-xs font-bold md:gap-2 md:text-sm">
+        Round
+        <strong className="-rotate-2 rounded border border-ink bg-pencil px-2 py-1">
           {round}/{maxRounds}
-        </p>
+        </strong>
       </div>
 
-      {/* WORD */}
-      <div className="flex-1 flex justify-center">
-
-        {isDrawer && myWord ? (
-          <div className="bg-[#FFF3BF] border-4 border-black rounded-2xl px-6 py-3 shadow-[3px_3px_0px_black]">
-
-            <span className="text-2xl font-black tracking-[0.2em] text-[#2B2B2B] uppercase">
-              {myWord}
-            </span>
-
-          </div>
-        ) : (
-          <div className="bg-[#F8F9FA] border-4 border-black rounded-2xl px-6 py-3 shadow-[3px_3px_0px_black]">
-
-            <span className="font-mono text-2xl font-black tracking-[0.35em] text-[#495057]">
-              {blanks}
-            </span>
-
-          </div>
+      <div className="min-w-0 text-center">
+        {wordLength > 0 && !ended && (
+          <small className="block font-mono text-xs text-muted">
+            {isDrawer ? "Your word" : `${wordLength} letters`}
+          </small>
         )}
+        <strong className="wrap-anywhere md:text-xl">{clue}</strong>
       </div>
 
-      {/* TIMER */}
       <div
-        className={`
-          min-w-[85px]
-          text-center
-          border-4
-          border-black
-          rounded-2xl
-          px-4
-          py-2
-          shadow-[3px_3px_0px_black]
-          ${
-            isLowTime
-              ? "bg-[#FF6B6B] text-white"
-              : "bg-[#74C0FC] text-[#2B2B2B]"
-          }
-        `}
+        className={`flex items-center gap-1 rounded border border-ink px-2 py-1 font-mono text-sm font-bold tabular-nums ${timerColor}`}
+        aria-label={`${secondsLeft} seconds remaining`}
       >
-
-        <p className="text-xs font-black uppercase tracking-wide">
-          Time
-        </p>
-
-        <p className="text-2xl font-black tabular-nums">
-          {secondsLeft}s
-        </p>
+        <Clock3 size={17} />
+        {secondsLeft}s
       </div>
-    </div>
+    </PaperPanel>
   );
-};
-
-export default GameHUD;
+}

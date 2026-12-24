@@ -18,75 +18,33 @@
 
 ## 🚀 Getting Started
 
-### Prerequisites
-
-| Tool | Version |
-|------|---------|
-| Node.js | >= 18.x |
-| Redis | Cloud / Local (v7+) |
-| npm / pnpm | Latest |
-
----
-
-### 1. Clone the Repository
+Use Node.js 22.12 or later. Install the client and server dependencies from the repository root.
 
 ```bash
-git clone https://github.com/your-org/skribbl-clone.git
-cd skribbl-clone
+npm ci --prefix server
+npm ci --prefix client
+docker compose -f server/docker-compose.yaml up -d redis
 ```
 
-### 2. Install Dependencies
-
-```bash
-npm install
-```
-
-### 3. Configure Environment Variables
-
-Create a `.env` file in the project root:
+Create `server/.env` with the local Redis URL and the browser origin.
 
 ```env
-# Redis Connection
-REDIS_HOST=your-redis-host.example.com
-REDIS_PASSWORD=your_redis_password
-
-# Server
+REDIS_URL=redis://localhost:6379
 PORT=3000
-
-# Frontend (for CORS)
 FRONTEND_URL=http://localhost:5173
 ```
 
-| Variable | Description |
-|---|---|
-| `REDIS_HOST` | Hostname of your Redis instance |
-| `REDIS_PASSWORD` | Redis auth password |
-| `PORT` | Port for the HTTP/WS server |
-| `FRONTEND_URL` | Allowed CORS origin (your frontend URL) |
-
-### 4. Run the Server
+Copy `client/.env.example` to `client/.env.local` and set `VITE_SERVER_URL` to the backend origin. Vite uses it for the local Socket.IO proxy, and the browser uses it to connect to the backend. Restart Vite after changing the value. Run the server and client in separate terminals.
 
 ```bash
-# Development (with hot reload)
-npm run dev
-
-# Production
-npm start
+npm --prefix server run build && npm --prefix server start
 ```
 
-Server starts on the port defined in `PORT` (default: `3000`).
-
----
+```bash
+npm --prefix client run dev
+```
 
 ## 📡 API Reference
-
-### HTTP Endpoints
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/flush` | Flush all Redis data — **dev only!** |
-
----
 
 ### Socket.IO Events
 
@@ -127,11 +85,14 @@ Server starts on the port defined in `PORT` (default: `3000`).
 
 ```
 .
-├── index.ts           # Main server — Express + Socket.IO + game logic
-├── utils/
-│   └── const.ts       # Word bank, MAX_ROUNDS, getRandomWords()
-├── .env               # Environment variables (not committed)
-└── package.json
+├── client/                # React and Vite frontend
+│   └── src/hooks/         # Socket connection and game state
+└── server/                # Express and Socket.IO backend
+    └── src/
+        ├── server.ts      # HTTP server entry point
+        ├── sockets/       # Room membership and player actions
+        ├── services/      # Game rules and Redis persistence
+        └── utils/const.ts # Word bank and round limit
 ```
 
 ---
@@ -159,7 +120,7 @@ type RoomData = {
   drawerIndex: number;    // Index into players[]
   currentWord: string;
   secondsLeft: number;
-  correctGuessers: string[]; // Socket IDs who guessed correctly
+  correctGuessers: string[]; // Session IDs of correct guessers
   currentRound: number;
 };
 ```
@@ -168,13 +129,13 @@ type RoomData = {
 
 ## 🔐 Session & Reconnection
 
-Every client generates a **UUID session ID** on first connection and stores it locally. On reconnect, they pass the same session ID, and the server:
+The server assigns each browser tab a session ID. The tab keeps it in session storage. On reconnect, they pass the same session ID, and the server:
 
 1. Finds the player by `sessionId` in the room
 2. Updates their socket ID to the new connection
 3. Restores their **points** and **game position**
 
-This means players can refresh the page or lose connection momentarily and rejoin without penalty.
+After a temporary connection loss, the client automatically rejoins and receives the current round, timer, and canvas. After a page refresh, enter the same room again. If fewer than two players remain connected, the match stops.
 
 ---
 
@@ -192,7 +153,7 @@ Join Room → Auto-start (2+ players) → Start Turn → Drawer picks word
 
 ## 🌍 Deployment Notes
 
-- Redis TTL is set to **24 hours** per room — rooms auto-expire
+- Redis TTL is set to **5 minutes** per room — rooms auto-expire
 - Timers live **in-memory** on the server; a server restart resets active timers (but room state survives in Redis)
 - For production, use a process manager like **PM2** to minimize downtime
 

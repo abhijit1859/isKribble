@@ -1,17 +1,16 @@
-// ─── All shared TypeScript types ───────────────────────────────────────────
 
 export type Player = {
   id: string;
-  sessionId:string;
   name: string;
   points: number;
 };
 
-export type ChatMessage = {
-  type: "chat" | "correct" | "system";
-  player?: Player;
-  message: string;
-};
+export type Tool = "pen" | "eraser" | "fill";
+
+export type ChatMessage =
+  | { type: "chat"; player: Player; message: string }
+  | { type: "correct"; player: Player }
+  | { type: "system"; message: string };
 
 export type GamePhase =
   | "join"        // lobby / name entry screen

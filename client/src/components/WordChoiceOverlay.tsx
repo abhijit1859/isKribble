@@ -1,30 +1,28 @@
-type Props={
-    words:string[]
-    onSelect:(word:string)=>void
-}
+import { Pencil } from "lucide-react";
+import GameDialog from "./GameDialog";
 
-const WordChoiceOverlay:React.FC<Props> = ({words,onSelect}) => {
+type Props = {
+  words: string[];
+  onSelect: (word: string) => void;
+};
+
+export default function WordChoiceOverlay({ words, onSelect }: Props) {
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-slate-900/70 backdrop-blue-sm">
-        <div className="w-[90%] max-w-md bg-white rounded-2xl shadow-2xl p-8 text-center animate-[scaleIn_0.2s_ease">
-            
-            <h2 className="text-xl font-extrabold text-[#E87F24] mb-1">Choose a word</h2>
+    <GameDialog title="Choose your word">
+      <p className="mt-3 text-muted">Pick one to draw for the room.</p>
 
-            <p>Pick <span className="text-[#F26076] font-semibold">one</span> - others will <span className="text-[#F26076] font-bold">try to guess it</span></p>
-
-            <div className=" flex gap-3 mt-4">
-                {words.map((word)=>(
-                    <button
-                    key={word}
-                    onClick={()=>onSelect(word)}
-                   className=" py-3 px-4 rounded-xl font-extrabold tracking-wide border-2 transition-all duration-150 hover:bg-[#FFC81E]  uppercase text-gray-600 border-slate-400 hover:border-[#FFA95A] "
-                    >{word}</button>
-                ))}
-            </div>
-        </div>
-      
-    </div>
-  )
+      <div className="mt-5 grid gap-2.5">
+        {words.map((word) => (
+          <button
+            className="flex items-center gap-2 rounded border border-ink bg-sheet px-4 py-3 font-bold shadow-button hover:bg-pencil focus-visible:bg-pencil"
+            key={word}
+            onClick={() => onSelect(word)}
+          >
+            <Pencil size={16} />
+            {word}
+          </button>
+        ))}
+      </div>
+    </GameDialog>
+  );
 }
-
-export default WordChoiceOverlay

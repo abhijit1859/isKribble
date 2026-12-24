@@ -14,5 +14,15 @@ export interface RoomData {
   secondsLeft: number;
   correctGuessers: string[];
   currentRound: number;
-  continueVotes?:string[];
+  wordChoices?: string[];
+  turnEnded?: boolean;
+  continueVotes?: string[];
+}
+
+export function publicPlayer({ id, name, points }: Player) {
+  return { id, name, points };
+}
+
+export function gameChannel(roomId: string) {
+  return `game:${roomId}`;
 }

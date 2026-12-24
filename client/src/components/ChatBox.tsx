@@ -1,213 +1,32 @@
+import { PaperPanel, PanelHeading } from "./Paper";
 import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Send } from "lucide-react";
 import type { ChatMessage } from "../utils/types";
-import Avatar from "./Avatar";
 
-type Props = {
-  messages: ChatMessage[];
-  isDrawer: boolean;
-  onSend: (msg: string) => void;
-};
+type Props = { messages: ChatMessage[]; isDrawer: boolean; onSend: (msg: string) => void };
 
-const ChatPanel: React.FC<Props> = ({
-  messages,
-  isDrawer,
-  onSend,
-}) => {
+export default function ChatPanel({messages, isDrawer, onSend}: Props) {
   const [input, setInput] = useState("");
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages]);
 
-  const bottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({
-      behavior: "smooth",
-    });
-  }, [messages]);
-
-  const submit = () => {
-    const trimmed = input.trim();
-
-    if (!trimmed) return;
-
-    onSend(trimmed);
-
-    setInput("");
-  };
-
-  const handleKey = (
-    e: React.KeyboardEvent
-  ) => {
-    if (e.key === "Enter") submit();
-  };
-
-  return (
-    <div className="
-      flex
-      flex-col
-      h-full
-      bg-white
-      rounded-[24px]
-      border
-      border-[#E9ECEF]
-      overflow-hidden
-    ">
-
-       
-      <div className="
-        px-5
-        py-4
-        border-b
-        border-[#E9ECEF]
-        bg-[#FFFDF7]
-      ">
-        <p className="font-semibold text-[#2B2B2B]">
-          Chat
-        </p>
-      </div>
-
-     
-      <div className="
-        flex-1
-        overflow-y-auto
-        px-4
-        py-4
-        space-y-3
-        bg-white
-      ">
-        {messages.map((msg, i) => (
-          <MessageRow key={i} msg={msg} />
-        ))}
-
-        <div ref={bottomRef} />
-      </div>
-
-    
-      <div className="
-        p-2
-        border-t
-        border-[#E9ECEF]
-        flex
-        gap-3
-        bg-[#FFFDF7] 
-      ">
-
-        <input
-          value={input}
-          onChange={(e) =>
-            setInput(e.target.value)
-          }
-          onKeyDown={handleKey}
-          disabled={isDrawer}
-          placeholder={
-            isDrawer
-              ? "You're drawing..."
-              : "Type your guess..."
-          }
-          className="
-            flex-1
-            bg-white
-            border
-            border-[#DEE2E6]
-            rounded-2xl
-            px-4
-            py-3
-            text-sm
-            outline-none
-            focus:border-[#F4A261]
-            transition-colors
-          "
-        />
-
-        <button
-          onClick={submit}
-          disabled={isDrawer}
-          className="
-            px-2
-            rounded-2xl
-            bg-[#F4A261]
-            text-white
-            font-semibold
-            hover:opacity-90
-            transition-opacity
-            disabled:opacity-50
-            cursor-pointer
-          "
-        >
-          Send
-        </button>
-      </div>
+  return <PaperPanel className="flex h-60 flex-col self-stretch md:h-auto md:min-h-60 lg:col-start-3 lg:row-start-1">
+    <PanelHeading><MessageCircle size={18} />Guessbook</PanelHeading>
+    <div className="min-h-24 flex-1 space-y-2 overflow-y-auto px-3 py-2 text-sm wrap-anywhere" role="log" aria-label="Chat and guesses" ref={log}>
+      {messages.map((msg, i) => {
+        if (msg.type === "system") return <p className="font-serif text-muted italic" key={i}>{msg.message}</p>;
+        if (msg.type === "correct") return <p className="rounded bg-green-100 px-2 py-1.5" key={i}><strong>{msg.player.name}</strong> guessed the word!</p>;
+        return <p key={i}><strong>{msg.player.name}</strong> {msg.message}</p>;
+      })}
     </div>
-  );
-};
-
-
-const MessageRow: React.FC<{
-  msg: ChatMessage;
-}> = ({ msg }) => {
-
-
-  if (msg.type === "system") {
-    return (
-      <div className="
-        text-center
-        text-xs
-        text-[#868E96]
-      ">
-        {msg.message}
-      </div>
-    );
-  }
-
-
-  if (msg.type === "correct") {
-    return (
-      <div className="
-        bg-[#EBFBEE]
-        text-[#2B8A3E]
-        px-4
-        py-3
-        rounded-2xl
-        text-sm
-        font-medium
-      ">
-        {msg.player!.name} guessed correctly
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-start gap-3">
-
-      <Avatar
-        name={msg.player!.name}
-        size={34}
-      />
-
-      <div>
-
-        <p className="
-          text-xs
-          font-semibold
-          text-[#F4A261]
-          mb-1
-        ">
-          {msg.player!.name}
-        </p>
-
-        <div className="
-          bg-[#F8F9FA]
-          rounded-2xl
-          px-4
-          py-3
-          text-sm
-          text-[#2B2B2B]
-          max-w-[220px]
-          break-words
-        ">
-          {msg.message}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default ChatPanel;
+    <form className="flex gap-1.5 border-t border-dashed border-rule p-2.5" onSubmit={e => {
+      e.preventDefault();
+      if (isDrawer || !input.trim()) return;
+      onSend(input.trim());
+      setInput("");
+    }}>
+      <input className="h-10 w-0 min-w-0 flex-1 rounded border border-muted bg-sheet px-2 text-base" aria-label="Your guess" value={input} disabled={isDrawer} placeholder={isDrawer ? "You’re drawing…" : "Type a guess…"} onChange={e => setInput(e.target.value)} />
+      <button className="grid w-10 place-items-center rounded border border-ink bg-pencil" type="submit" disabled={isDrawer || !input.trim()} aria-label="Send guess"><Send size={17} /></button>
+    </form>
+  </PaperPanel>;
+}

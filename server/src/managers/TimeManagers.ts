@@ -1,30 +1,20 @@
+// Each room has either a countdown or a pending turn transition.
 export class TimerManager {
-  private timers: Record<
-    string,
-    {
-      turnTimer: NodeJS.Timeout | null;
-      countDownTimer: NodeJS.Timeout | null;
-    }
-  > = {};
+  private timers = new Map<string, NodeJS.Timeout>();
 
-  getTimers(roomId: string) {
-    if (!this.timers[roomId]) {
-      this.timers[roomId] = {
-        turnTimer: null,
-        countDownTimer: null,
-      };
-    }
-
-    return this.timers[roomId];
+  schedule(roomId: string, delay: number, enqueue: (action: () => Promise<void>) => void,
+           action: () => Promise<void>) {
+    this.stopTimers(roomId);
+    const timer = setTimeout(() => enqueue(async () => {
+      if (this.timers.get(roomId) !== timer) return;
+      this.timers.delete(roomId);
+      await action();
+    }), delay);
+    this.timers.set(roomId, timer);
   }
 
   stopTimers(roomId: string) {
-    const t = this.timers[roomId];
-
-    if (!t) return;
-
-    if (t.turnTimer) clearTimeout(t.turnTimer);
-
-    if (t.countDownTimer) clearInterval(t.countDownTimer);
+    clearTimeout(this.timers.get(roomId));
+    this.timers.delete(roomId);
   }
 }
