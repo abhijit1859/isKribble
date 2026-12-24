@@ -194,7 +194,6 @@ export function useSocket() {
 
   const sendLine = useCallback(
     (line: DrawLine) => {
-      setLines((prev) => [...prev, line]);
       socketRef.current?.emit("draw-line", { roomId, line });
     },
     [roomId]

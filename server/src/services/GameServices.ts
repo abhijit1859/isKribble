@@ -7,12 +7,17 @@ import { gameChannel, publicPlayer, type RoomData } from "../types/game.types.js
 export class GameService {
   // Only the active turn needs a replay for players joining or reconnecting.
   private drawings = new Map<string, unknown[]>();
+  private activeDrawers = new Map<string, string>();
 
   constructor(
     private io: Server,
     private rooms: RoomService,
     private timers: TimerManager
   ) {}
+
+  isActiveDrawer(roomId: string, socketId: string) {
+    return this.activeDrawers.get(roomId) === socketId;
+  }
 
   lines(roomId: string) {
     return this.drawings.get(roomId) ?? [];
@@ -71,6 +76,7 @@ export class GameService {
     room.turnEnded = false;
     room.wordChoices = getRandomWords();
     this.clearCanvas(room.id);
+    this.activeDrawers.set(room.id, drawer.id);
     await this.rooms.saveRoom(room);
     const players = this.rooms.connectedPlayers(room).map(publicPlayer);
     this.io.to(gameChannel(room.id)).emit("updated-players", players);

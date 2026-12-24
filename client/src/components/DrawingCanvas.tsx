@@ -1,5 +1,5 @@
 import { PaperPanel, PanelHeading } from "./Paper";
-import React, { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, type PointerEvent } from "react";
 import { Pencil } from "lucide-react";
 import type { DrawLine } from "../utils/types";
 
@@ -31,44 +31,48 @@ const DrawingCanvas: React.FC<Props> = ({
   const isDrawingRef = useRef(false);
 
   const lastPos = useRef({ x: 0, y: 0 });
+  const renderedLineCount = useRef(0);
 
   const [color, setColor] = useState(COLORS[0].hex);
 
   const [width, setWidth] = useState(8);
 
-  /* DRAW EXISTING LINES */
+  function drawSegment(line: DrawLine) {
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+
+    ctx.beginPath();
+    ctx.moveTo(line.x0, line.y0);
+    ctx.lineTo(line.x1, line.y1);
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth = line.width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
   useEffect(() => {
     const canvas = canvasRef.current;
-
     if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-    const ctx = canvas.getContext("2d")!;
+    if (lines.length < renderedLineCount.current) {
+      ctx.fillStyle = "#FFFDF7";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      renderedLineCount.current = 0;
+    }
 
-    ctx.fillStyle = "#FFFDF7";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const line of lines.slice(renderedLineCount.current)) {
+      drawSegment(line);
+    }
 
-    lines.forEach((line) => {
-      ctx.beginPath();
-
-      ctx.moveTo(line.x0, line.y0);
-
-      ctx.lineTo(line.x1, line.y1);
-
-      ctx.strokeStyle = line.color;
-
-      ctx.lineWidth = line.width;
-
-      ctx.lineCap = "round";
-
-      ctx.lineJoin = "round";
-
-      ctx.stroke();
-    });
+    renderedLineCount.current = lines.length;
   }, [lines]);
 
   /* GET POSITION */
   const getPos = (
-    e: React.MouseEvent | React.TouchEvent
+    e: PointerEvent<HTMLCanvasElement>
   ) => {
     const canvas = canvasRef.current!;
 
@@ -78,15 +82,6 @@ const DrawingCanvas: React.FC<Props> = ({
 
     const scaleY = canvas.height / rect.height;
 
-    if ("touches" in e) {
-      const touch = e.touches[0];
-
-      return {
-        x: (touch.clientX - rect.left) * scaleX,
-        y: (touch.clientY - rect.top) * scaleY,
-      };
-    }
-
     return {
       x: (e.clientX - rect.left) * scaleX,
       y: (e.clientY - rect.top) * scaleY,
@@ -95,18 +90,18 @@ const DrawingCanvas: React.FC<Props> = ({
 
   /* START DRAW */
   const startDraw = (
-    e: React.MouseEvent | React.TouchEvent
+    e: PointerEvent<HTMLCanvasElement>
   ) => {
     if (!isDrawer) return;
 
     isDrawingRef.current = true;
-
+    e.currentTarget.setPointerCapture(e.pointerId);
     lastPos.current = getPos(e);
   };
 
   /* DRAW */
   const draw = (
-    e: React.MouseEvent | React.TouchEvent
+    e: PointerEvent<HTMLCanvasElement>
   ) => {
     if (!isDrawer || !isDrawingRef.current) return;
 
@@ -123,6 +118,7 @@ const DrawingCanvas: React.FC<Props> = ({
       width,
     };
 
+    drawSegment(line);
     onDraw(line);
 
     lastPos.current = pos;
@@ -143,13 +139,11 @@ const DrawingCanvas: React.FC<Props> = ({
           height={650}
           className={`block aspect-[900/650] h-auto max-h-[calc(100dvh-13rem)] w-full border border-rule bg-sheet object-contain ${isDrawer ? "cursor-crosshair touch-none" : ""}`}
           aria-label={title}
-          onMouseDown={startDraw}
-          onMouseMove={draw}
-          onMouseUp={stopDraw}
-          onMouseLeave={stopDraw}
-          onTouchStart={startDraw}
-          onTouchMove={draw}
-          onTouchEnd={stopDraw}
+          onPointerDown={startDraw}
+          onPointerMove={draw}
+          onPointerUp={stopDraw}
+          onPointerCancel={stopDraw}
+          onLostPointerCapture={stopDraw}
         />
       </div>
 

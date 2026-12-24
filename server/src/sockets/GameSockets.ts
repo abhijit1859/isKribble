@@ -60,18 +60,34 @@ export class GameSocket {
       socket.emit("your-word", { word });
       this.game.startTimer(roomId);
     }));
-    socket.on("draw-line", ({ roomId, line }) => inRoom(roomId, room => {
-      if (!isDrawer(room) || !room.currentWord || !line ||
-          ![line.x0, line.y0, line.x1, line.y1, line.width].every(Number.isFinite) ||
-          typeof line.color !== "string") return;
+    socket.on("draw-line", ({ roomId, line }) => {
+      if (
+        roomId !== joinedRoom ||
+        !socket.rooms.has(gameChannel(roomId)) ||
+        !this.game.isActiveDrawer(roomId, socket.id) ||
+        !line ||
+        ![line.x0, line.y0, line.x1, line.y1, line.width].every(Number.isFinite) ||
+        typeof line.color !== "string"
+      ) {
+        return;
+      }
+
       this.game.addLine(roomId, line);
       socket.to(gameChannel(roomId)).emit("draw-line", line);
-    }));
-    socket.on("clear-canvas", ({ roomId }) => inRoom(roomId, room => {
-      if (!isDrawer(room) || !room.currentWord) return;
+    });
+
+    socket.on("clear-canvas", ({ roomId }) => {
+      if (
+        roomId !== joinedRoom ||
+        !socket.rooms.has(gameChannel(roomId)) ||
+        !this.game.isActiveDrawer(roomId, socket.id)
+      ) {
+        return;
+      }
+
       this.game.clearCanvas(roomId);
       this.io.to(gameChannel(roomId)).emit("clear-canvas");
-    }));
+    });
     socket.on("send-chat", ({ roomId, message }) => inRoom(roomId, async room => {
       const player = room.players.find(p => p.id === socket.id)!;
       if (isDrawer(room) || typeof message !== "string" || !message.trim()) return;
